@@ -1351,6 +1351,40 @@ table.dt {
 .dt tbody tr:hover td { background: var(--hover); }
 .dt td.num, .dt th.num { text-align: right; white-space: nowrap; }
 
+.job-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.row-ext-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 26px;
+  min-block-size: 26px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  color: var(--ink3);
+  flex-shrink: 0;
+  transition: color 0.14s, border-color 0.14s, background 0.14s;
+}
+.row-ext-btn:hover {
+  color: var(--blue);
+  border-color: var(--line);
+  background: var(--card);
+}
+.row-ext-btn:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+  color: var(--blue);
+}
+@media (pointer: coarse) {
+  .row-ext-btn {
+    min-inline-size: 32px;
+    min-block-size: 32px;
+  }
+}
+
 .prot-link {
   color: var(--ink);
   font-weight: 500;

@@ -2,15 +2,15 @@
  * Shared UI helpers, badges, faceted select sync, figure lightbox, and Pair Detail page
  */
 
-import { store, STATUS, STATUS_LABELS } from './data.js?v=5';
-import { scoreColor, ORG_COLORS } from './charts.js?v=5';
+import { store, STATUS, STATUS_LABELS } from './data.js?v=7';
+import { scoreColor, ORG_COLORS } from './charts.js?v=7';
 import {
   copyToClipboard,
   buildExtractCommand,
   buildReproduceCommand,
   formatFasta,
   triggerDownload,
-} from './export.js?v=5';
+} from './export.js?v=7';
 
 /* --------------------------------------------------------------------------
    Concise Plain-English Score Tooltips (hover / keyboard focus)
@@ -464,11 +464,38 @@ export function syncFacetedSelects(records, specs, stateObj, rootEl, changedKey 
    Pair Navigation & Dedicated Pair Detail Page (replaces overlay modal)
    -------------------------------------------------------------------------- */
 let pendingPairCache = null;
+const OPEN_NEW_TAB_KEY = 'bifrost-open-new-tab';
 
-export function navigateToPair(pair) {
+export function getOpenInNewTabPref() {
+  try {
+    return localStorage.getItem(OPEN_NEW_TAB_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setOpenInNewTabPref(val) {
+  try {
+    localStorage.setItem(OPEN_NEW_TAB_KEY, val ? '1' : '0');
+  } catch {}
+}
+
+export function pairNewTabLinkHtml(dsId, jobNum) {
+  const href = `#/pair/${encodeURIComponent(dsId)}/${jobNum}`;
+  return `<a class="row-ext-btn" href="${href}" target="_blank" rel="noopener" data-stop-row aria-label="Open ${esc(dsId)} job #${jobNum} in new tab" title="Open in new tab"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 3.5H3.5A1.5 1.5 0 0 0 2 5v7.5A1.5 1.5 0 0 0 3.5 14H11a1.5 1.5 0 0 0 1.5-1.5v-3"/><path d="M9.5 2H14v4.5"/><path d="M14 2L7.5 8.5"/></svg></a>`;
+}
+
+export function navigateToPair(pair, opts = {}) {
   const ds = store.meta.datasets[pair.setIdx];
+  const hash = `#/pair/${encodeURIComponent(ds.id)}/${pair.job_num}`;
+  const openNew = Boolean(opts.newTab ?? getOpenInNewTabPref());
+  if (openNew) {
+    const url = `${window.location.origin}${window.location.pathname}${window.location.search}${hash}`;
+    window.open(url, '_blank', 'noopener');
+    return;
+  }
   pendingPairCache = { key: `${ds.id}:${pair.job_num}`, pair };
-  window.location.hash = `#/pair/${encodeURIComponent(ds.id)}/${pair.job_num}`;
+  window.location.hash = hash;
 }
 
 export function consumeCachedPair(dsName, jobNum) {

@@ -8,11 +8,11 @@
  * TSV matrix export.
  */
 
-import { store, SCORE_SCALE, STATUS } from './data.js?v=5';
-import { ID_COLORS, ORG_COLORS } from './charts.js?v=5';
-import { esc, fmtInt, panelBadge, navigateToPair } from './ui.js?v=5';
-import { copyToClipboard, triggerDownload } from './export.js?v=5';
-import { findNearestSequences } from './seqsearch.js?v=5';
+import { store, SCORE_SCALE, STATUS } from './data.js?v=7';
+import { ID_COLORS, ORG_COLORS } from './charts.js?v=7';
+import { esc, fmtInt, panelBadge, navigateToPair, getOpenInNewTabPref, setOpenInNewTabPref } from './ui.js?v=7';
+import { copyToClipboard, triggerDownload } from './export.js?v=7';
+import { findNearestSequences } from './seqsearch.js?v=7';
 
 const MAX_SOFT_AXIS = 80;
 
@@ -976,6 +976,7 @@ export async function renderHeatmapView(container, params) {
         <button type="button" class="chip${state.showValues ? ' on-soft' : ''}" id="hm-btn-vals">Values</button>
         <button type="button" class="chip${state.transpose ? ' on-soft' : ''}" id="hm-btn-trans">Transpose</button>
         <button type="button" class="chip${state.fullLabels ? ' on-soft' : ''}" id="hm-btn-full">Full IDs</button>
+        <button type="button" class="chip${getOpenInNewTabPref() ? ' on-soft' : ''}" id="hm-btn-newtab" aria-pressed="${getOpenInNewTabPref() ? 'true' : 'false'}" title="When active, clicking a heatmap cell opens the pair in a new tab">New tab &#8599;</button>
       </div>
     </div>
 
@@ -1242,7 +1243,16 @@ export async function renderHeatmapView(container, params) {
       const idIdx = Number(cell.dataset.id);
       const paIdx = Number(cell.dataset.pa);
       const c = mat.grid[idIdx * mat.nCols + paIdx];
-      if (c && c.pair) navigateToPair(c.pair);
+      if (c && c.pair) navigateToPair(c.pair, { newTab: e.metaKey || e.ctrlKey || e.shiftKey || getOpenInNewTabPref() });
+    });
+    svg.addEventListener('auxclick', (e) => {
+      if (e.button !== 1) return;
+      const cell = e.target.closest('.hm-cell.hm-clickable');
+      if (!cell) return;
+      const idIdx = Number(cell.dataset.id);
+      const paIdx = Number(cell.dataset.pa);
+      const c = mat.grid[idIdx * mat.nCols + paIdx];
+      if (c && c.pair) navigateToPair(c.pair, { newTab: true });
     });
   }
 
@@ -1487,6 +1497,12 @@ export async function renderHeatmapView(container, params) {
   container.querySelector('#hm-btn-vals')?.addEventListener('click', () => { state.showValues = !state.showValues; refreshHeatmap(); });
   container.querySelector('#hm-btn-trans')?.addEventListener('click', () => { state.transpose = !state.transpose; refreshHeatmap(); });
   container.querySelector('#hm-btn-full')?.addEventListener('click', () => { state.fullLabels = !state.fullLabels; refreshHeatmap(); });
+  container.querySelector('#hm-btn-newtab')?.addEventListener('click', (e) => {
+    const next = !getOpenInNewTabPref();
+    setOpenInNewTabPref(next);
+    e.currentTarget.classList.toggle('on-soft', next);
+    e.currentTarget.setAttribute('aria-pressed', String(next));
+  });
 
   /* ---- Share Link & Exports ---- */
   container.querySelector('#hm-copy-link')?.addEventListener('click', (e) => {

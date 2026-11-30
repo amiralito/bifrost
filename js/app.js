@@ -5,7 +5,7 @@
  * and amiralito.github.io/thesis.
  */
 
-import { store, STATUS, parseJobQuery } from './data.js?v=5';
+import { store, STATUS, parseJobQuery } from './data.js?v=7';
 import {
   ORG_COLORS,
   ID_COLORS,
@@ -14,7 +14,7 @@ import {
   renderNlrSchematicSvg,
   renderHorizontalBarsHtml,
   wireInteractiveCharts,
-} from './charts.js?v=5';
+} from './charts.js?v=7';
 import {
   esc,
   fmtInt,
@@ -33,20 +33,22 @@ import {
   wireFigureLightboxes,
   initScoreTooltips,
   initCopyCommands,
-} from './ui.js?v=5';
+  getOpenInNewTabPref,
+  setOpenInNewTabPref,
+  pairNewTabLinkHtml,
+} from './ui.js?v=7';
 import {
   formatFasta,
   triggerDownload,
   copyToClipboard,
   exportDelimited,
   exportPairsTable,
-} from './export.js?v=5';
-import { renderExplorerView } from './explorer.js?v=5';
-import { renderHeatmapView } from './heatmap.js?v=5';
-import { runHomologySearch, runMotifSearch, findNearestSequences } from './seqsearch.js?v=5';
+} from './export.js?v=7';
+import { renderExplorerView } from './explorer.js?v=7';
+import { renderHeatmapView } from './heatmap.js?v=7';
+import { runHomologySearch, runMotifSearch, findNearestSequences } from './seqsearch.js?v=7';
 
-/* Single source of truth for release date, companion manuscript, and citation links.
-   Once the preprint is posted, set preprintUrl + preprintDoi below to update every citation block automatically. */
+/* Single source of truth for release date, companion paper, and citation links. */
 const RELEASE_INFO = {
   atlasTitle: 'Bifrost Atlas',
   releaseDate: 'November 2026',
@@ -58,9 +60,9 @@ const RELEASE_INFO = {
     'AmirAli Toghani, Matteo Gravino, Maryam Sargolzaei, Yuxuan Xi, Amal Boukteb, Sam Gallop, Andrés Posbeyikian, Yu Sugihara, Daniel Lüdke, Adeline Harant, Sam T. Mugford, Dan MacLean, Saskia A. Hogenhout & Sophien Kamoun',
   authorsCite:
     'Toghani, A., Gravino, M., Sargolzaei, M., Xi, Y., Boukteb, A., Gallop, S., Posbeyikian, A., Sugihara, Y., Lüdke, D., Harant, A., Mugford, S. T., MacLean, D., Hogenhout, S. A., & Kamoun, S.',
-  preprintUrl: '',
-  preprintDoi: '',
-  preprintVenue: 'Preprint forthcoming',
+  preprintUrl: 'https://doi.org/10.5281/zenodo.24679728',
+  preprintDoi: '10.5281/zenodo.24679728',
+  preprintVenue: 'Zenodo',
   dataverseUrl: 'https://dataverse.harvard.edu/dataverse/bifrost',
   conceptNoteUrl: 'https://doi.org/10.5281/zenodo.23338188',
   pipelineRepoUrl: 'https://github.com/amiralito/Bifrost_AF3_pipeline',
@@ -68,23 +70,23 @@ const RELEASE_INFO = {
 };
 
 function buildPlainCitation() {
-  const doiPart = RELEASE_INFO.preprintDoi
-    ? ` https://doi.org/${RELEASE_INFO.preprintDoi.replace(/^https?:\/\/doi\.org\//i, '')}`
-    : ` (${RELEASE_INFO.preprintVenue}). Data deposited at Harvard Dataverse: ${RELEASE_INFO.dataverseUrl}`;
-  return `${RELEASE_INFO.authorsCite} (${RELEASE_INFO.year}). ${RELEASE_INFO.paperTitle}. Bifrost ${RELEASE_INFO.releaseDate} release.${doiPart}`;
+  const cleanDoi = RELEASE_INFO.preprintDoi.replace(/^https?:\/\/doi\.org\//i, '');
+  if (cleanDoi) {
+    return `${RELEASE_INFO.authorsCite} (${RELEASE_INFO.year}). ${RELEASE_INFO.paperTitle}. ${RELEASE_INFO.preprintVenue}. https://doi.org/${cleanDoi}`;
+  }
+  return `${RELEASE_INFO.authorsCite} (${RELEASE_INFO.year}). ${RELEASE_INFO.paperTitle}. Bifrost ${RELEASE_INFO.releaseDate} release. Data deposited at Harvard Dataverse: ${RELEASE_INFO.dataverseUrl}`;
 }
 
 function buildBibtexCitation() {
-  const doiLine = RELEASE_INFO.preprintDoi
-    ? `  doi          = {${RELEASE_INFO.preprintDoi.replace(/^https?:\/\/doi\.org\//i, '')}},\n`
-    : '';
+  const cleanDoi = RELEASE_INFO.preprintDoi.replace(/^https?:\/\/doi\.org\//i, '');
+  const doiLine = cleanDoi ? `  doi          = {${cleanDoi}},\n` : '';
   const urlVal = RELEASE_INFO.preprintUrl || RELEASE_INFO.dataverseUrl;
   return `@misc{toghani2026bifrost,
   author       = {Toghani, AmirAli and Gravino, Matteo and Sargolzaei, Maryam and Xi, Yuxuan and Boukteb, Amal and Gallop, Sam and Posbeyikian, Andr{\\'e}s and Sugihara, Yu and L{\\\"u}dke, Daniel and Harant, Adeline and Mugford, Sam T. and MacLean, Dan and Hogenhout, Saskia A. and Kamoun, Sophien},
   title        = {{${RELEASE_INFO.paperTitle}}},
   year         = {${RELEASE_INFO.year}},
   month        = nov,
-  howpublished = {Bifrost ${RELEASE_INFO.releaseDate} release (Harvard Dataverse / Bifrost Atlas)},
+  publisher    = {${RELEASE_INFO.preprintVenue}},
 ${doiLine}  url          = {${urlVal}}
 }`;
 }
@@ -452,7 +454,7 @@ function renderHome() {
   const bibCite = buildBibtexCitation();
 
   const paperBtnHtml = RELEASE_INFO.preprintUrl
-    ? `<a class="btn btn-sm btn-primary" href="${esc(RELEASE_INFO.preprintUrl)}" target="_blank" rel="noopener">Read companion paper &#8599;</a>`
+    ? `<a class="btn btn-sm btn-primary" href="${esc(RELEASE_INFO.preprintUrl)}" target="_blank" rel="noopener">Read paper (${esc(RELEASE_INFO.preprintVenue)}) &#8599;</a>`
     : `<span class="badge">${esc(RELEASE_INFO.preprintVenue)}</span>`;
 
   pageEl.innerHTML = `
@@ -475,9 +477,9 @@ function renderHome() {
           <span><b>14</b> Dataverse deposits</span>
         </div>
         <div class="hero-cite-bar">
-          <span>Companion paper: <b>${esc(RELEASE_INFO.authorsShort)}</b></span>
+          <span>Companion paper: <a class="ext-link" href="${esc(RELEASE_INFO.preprintUrl)}" target="_blank" rel="noopener"><b>${esc(RELEASE_INFO.authorsShort)}</b> &#8599;</a></span>
           <span class="sep">·</span>
-          <button type="button" class="btn btn-sm" id="hero-cite-jump">Paper &amp; how to cite &darr;</button>
+          <button type="button" class="btn btn-sm" id="hero-cite-jump">Cite &amp; BibTeX &darr;</button>
           <a class="ext-link" href="${esc(RELEASE_INFO.dataverseUrl)}" target="_blank" rel="noopener">Harvard Dataverse &#8599;</a>
         </div>
       </div>
@@ -544,7 +546,7 @@ function renderHome() {
       (effectors) they recognize currently depends on labour-intensive genetic and functional screens. A subset of
       NLRs carry integrated domains (IDs) that can act as baits for effectors, making these interactions tractable
       to structural modelling of defined protein pairs. This release accompanies
-      <em>${esc(RELEASE_INFO.paperTitle)}</em> (${esc(RELEASE_INFO.authorsShort)}) and provides
+      <a class="ext-link" href="${esc(RELEASE_INFO.preprintUrl)}" target="_blank" rel="noopener"><em>${esc(RELEASE_INFO.paperTitle)}</em> (${esc(RELEASE_INFO.authorsShort)}) &#8599;</a> and provides
       <b>757,597 AlphaFold 3 predictions</b> of pairwise complexes between NLR integrated domains
       and pathogen or pest proteins across 13 defined sets covering <b>2,811 integrated domains</b>
       and <b>373 effector, salivary and viral proteins</b> from 20 pathogen and pest species. The integrated domains
@@ -1796,6 +1798,7 @@ function renderPartnerTable({ mount, pairs, mode, entityName, meta, exportTsvBtn
         .join('')}
       <button type="button" class="chip" id="ps-sub-btn">Subscores</button>
       <button type="button" class="chip" id="ps-chart-btn">Histogram</button>
+      <button type="button" class="chip${getOpenInNewTabPref() ? ' on-soft' : ''}" id="ps-newtab-btn" aria-pressed="${getOpenInNewTabPref() ? 'true' : 'false'}" title="When active, clicking any pair opens it in a new tab">New tab &#8599;</button>
     </div>
     <div class="chart-box" id="ps-chart" hidden></div>
     <div class="table-meta" id="ps-meta"></div>
@@ -1838,6 +1841,12 @@ function renderPartnerTable({ mount, pairs, mode, entityName, meta, exportTsvBtn
     mount.querySelectorAll('[data-pf1]').forEach((b) => b.classList.toggle('on', b.dataset.pf1 === pst.f1));
     mount.querySelector('#ps-sub-btn')?.classList.toggle('on-soft', pst.showSub);
     mount.querySelector('#ps-chart-btn')?.classList.toggle('on-soft', pst.showChart);
+    const psNewTab = getOpenInNewTabPref();
+    const psNtBtn = mount.querySelector('#ps-newtab-btn');
+    if (psNtBtn) {
+      psNtBtn.classList.toggle('on-soft', psNewTab);
+      psNtBtn.setAttribute('aria-pressed', String(psNewTab));
+    }
 
     const chartEl = mount.querySelector('#ps-chart');
     if (pst.showChart) {
@@ -1899,11 +1908,17 @@ function renderPartnerTable({ mount, pairs, mode, entityName, meta, exportTsvBtn
                     const subCells = pst.showSub
                       ? `<td class="num">${ok ? p.ipsae_max.toFixed(3) : '—'}</td><td class="num">${ok ? p.ipsae_a.toFixed(3) : '—'}</td><td class="num">${ok ? p.ipsae_b.toFixed(3) : '—'}</td><td class="num">${ok ? p.d0dom_min.toFixed(3) : '—'}</td><td class="num">${ok ? p.pdockq2_min.toFixed(3) : '—'}</td><td class="num">${ok ? `${p.dist1}/${p.dist2}` : '—'}</td>`
                       : '';
+                    const linkTarget = psNewTab ? ' target="_blank" rel="noopener"' : '';
                     return `
                       <tr class="clickable" data-p-idx="${idx}" tabindex="0">
                         <td class="mono" style="font-size:12px">
-                          <a class="prot-link" href="#/pair/${encodeURIComponent(ds.id)}/${p.job_num}" data-stop-row>${esc(ds.id)}</a>
-                          <div class="muted" style="font-size:11px;margin-top:2px">#${p.job_num}</div>
+                          <div class="job-cell">
+                            <div>
+                              <a class="prot-link" href="#/pair/${encodeURIComponent(ds.id)}/${p.job_num}"${linkTarget} data-stop-row>${esc(ds.id)}</a>
+                              <div class="muted" style="font-size:11px;margin-top:2px">#${p.job_num}</div>
+                            </div>
+                            ${pairNewTabLinkHtml(ds.id, p.job_num)}
+                          </div>
                         </td>
                         <td>${cell}</td>
                         <td class="num">${scoreCellHtml(p.ipsae_min, p.status)}</td>
@@ -1936,14 +1951,18 @@ function renderPartnerTable({ mount, pairs, mode, entityName, meta, exportTsvBtn
       });
     });
     mount.querySelectorAll('#ps-tbl tbody tr[data-p-idx]').forEach((tr) => {
-      const openRow = () => navigateToPair(slice[Number(tr.dataset.pIdx)]);
+      const openRow = (forceNew = false) => navigateToPair(slice[Number(tr.dataset.pIdx)], { newTab: forceNew || getOpenInNewTabPref() });
       tr.addEventListener('click', (e) => {
         if (e.target.closest('[data-stop-row]')) return;
-        openRow();
+        openRow(e.metaKey || e.ctrlKey || e.shiftKey);
+      });
+      tr.addEventListener('auxclick', (e) => {
+        if (e.button !== 1 || e.target.closest('[data-stop-row]')) return;
+        openRow(true);
       });
       tr.addEventListener('keydown', (e) => {
         if (e.target !== tr) return;
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openRow(); }
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openRow(e.metaKey || e.ctrlKey || e.shiftKey); }
       });
     });
 
@@ -1962,6 +1981,7 @@ function renderPartnerTable({ mount, pairs, mode, entityName, meta, exportTsvBtn
   mount.querySelectorAll('[data-pf1]').forEach((b) => b.addEventListener('click', () => { pst.f1 = b.dataset.pf1; pst.page = 1; draw(); }));
   mount.querySelector('#ps-sub-btn')?.addEventListener('click', () => { pst.showSub = !pst.showSub; draw(); });
   mount.querySelector('#ps-chart-btn')?.addEventListener('click', () => { pst.showChart = !pst.showChart; draw(); });
+  mount.querySelector('#ps-newtab-btn')?.addEventListener('click', () => { setOpenInNewTabPref(!getOpenInNewTabPref()); draw(); });
 
   if (exportTsvBtn) { exportTsvBtn.disabled = false; exportTsvBtn.onclick = () => exportPairsTable(`${entityName}_scores.tsv`, filtered, meta, '\t'); }
   if (exportCsvBtn) { exportCsvBtn.disabled = false; exportCsvBtn.onclick = () => exportPairsTable(`${entityName}_scores.csv`, filtered, meta, ','); }
@@ -3025,7 +3045,7 @@ function renderAcknowledgements() {
     <div class="eyebrow">Team, host institution &amp; funders</div>
     <h1>Acknowledgements</h1>
     <p class="lede">
-      Host institution, funding bodies, authors, and acknowledgements for <em>The Bifrost dataset of AlphaFold 3 predictions for plant immune receptor discovery</em>.
+      Host institution, funding bodies, authors, and acknowledgements for <a class="ext-link" href="${esc(RELEASE_INFO.preprintUrl)}" target="_blank" rel="noopener"><em>${esc(RELEASE_INFO.paperTitle)}</em> &#8599;</a> (doi:${esc(RELEASE_INFO.preprintDoi)}).
     </p>
 
     <h2>Host institution</h2>

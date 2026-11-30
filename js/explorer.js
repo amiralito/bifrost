@@ -6,8 +6,8 @@
  * above the fold.
  */
 
-import { store, SCORE_SCALE, STATUS, parseJobQuery } from './data.js?v=5';
-import { renderSimpleHistogramSvg, wireInteractiveCharts, ORG_COLORS } from './charts.js?v=5';
+import { store, SCORE_SCALE, STATUS, parseJobQuery } from './data.js?v=7';
+import { renderSimpleHistogramSvg, wireInteractiveCharts, ORG_COLORS } from './charts.js?v=7';
 import {
   esc,
   fmtInt,
@@ -15,8 +15,11 @@ import {
   scoreCellHtml,
   navigateToPair,
   syncFacetedSelects,
-} from './ui.js?v=5';
-import { exportPairsTable } from './export.js?v=5';
+  getOpenInNewTabPref,
+  setOpenInNewTabPref,
+  pairNewTabLinkHtml,
+} from './ui.js?v=7';
+import { exportPairsTable } from './export.js?v=7';
 
 const PAGE_SIZE = 50;
 const MAX_EXPORT_ROWS = 50000;
@@ -451,6 +454,7 @@ export async function renderExplorerView(container, queryParams) {
       <button type="button" class="chip${state.showAdvanced ? ' on-soft' : ''}" id="btn-adv">Filters <span id="adv-badge"></span></button>
       <button type="button" class="chip${state.showSubscores ? ' on-soft' : ''}" id="btn-sub">Subscores</button>
       <button type="button" class="chip${state.showChart ? ' on-soft' : ''}" id="btn-chart">Histogram</button>
+      <button type="button" class="chip${getOpenInNewTabPref() ? ' on-soft' : ''}" id="btn-newtab" aria-pressed="${getOpenInNewTabPref() ? 'true' : 'false'}" title="When active, clicking any pair opens it in a new tab">New tab &#8599;</button>
     </div>
 
     <!-- Collapsible Advanced Filters Drawer -->
@@ -681,6 +685,12 @@ export async function renderExplorerView(container, queryParams) {
     container.querySelector('#btn-adv')?.classList.toggle('on-soft', state.showAdvanced || nAdv > 0);
     container.querySelector('#btn-sub')?.classList.toggle('on-soft', state.showSubscores);
     container.querySelector('#btn-chart')?.classList.toggle('on-soft', state.showChart);
+    const openNew = getOpenInNewTabPref();
+    const ntBtn = container.querySelector('#btn-newtab');
+    if (ntBtn) {
+      ntBtn.classList.toggle('on-soft', openNew);
+      ntBtn.setAttribute('aria-pressed', String(openNew));
+    }
   }
 
   function renderTable() {
@@ -738,6 +748,8 @@ export async function renderExplorerView(container, queryParams) {
          <th class="num" data-tip-key="nres1_2" tabindex="0"><span class="th-tip">nres1/2</span></th>`
       : '';
 
+    const openNewPref = getOpenInNewTabPref();
+    const linkTarget = openNewPref ? ' target="_blank" rel="noopener"' : '';
     const rowsHtml = pageRows.length
       ? pageRows
           .map((p, idx) => {
@@ -759,8 +771,13 @@ export async function renderExplorerView(container, queryParams) {
             return `
               <tr class="clickable" data-row-idx="${idx}" tabindex="0">
                 <td class="mono" style="font-size:12px">
-                  <a class="prot-link" href="#/pair/${encodeURIComponent(ds.id)}/${p.job_num}" data-stop-row>${esc(ds.id)}</a>
-                  <div class="muted" style="font-size:11px;margin-top:2px">#${p.job_num}</div>
+                  <div class="job-cell">
+                    <div>
+                      <a class="prot-link" href="#/pair/${encodeURIComponent(ds.id)}/${p.job_num}"${linkTarget} data-stop-row>${esc(ds.id)}</a>
+                      <div class="muted" style="font-size:11px;margin-top:2px">#${p.job_num}</div>
+                    </div>
+                    ${pairNewTabLinkHtml(ds.id, p.job_num)}
+                  </div>
                 </td>
                 <td>
                   <div style="display:flex;align-items:center;gap:6px">
@@ -823,17 +840,21 @@ export async function renderExplorerView(container, queryParams) {
     });
 
     container.querySelectorAll('#exp-table tbody tr[data-row-idx]').forEach((tr) => {
-      const openRow = () => {
+      const openRow = (forceNew = false) => {
         const p = pageRows[Number(tr.dataset.rowIdx)];
-        if (p) navigateToPair(p);
+        if (p) navigateToPair(p, { newTab: forceNew || getOpenInNewTabPref() });
       };
       tr.addEventListener('click', (e) => {
         if (e.target.closest('[data-stop-row]')) return;
-        openRow();
+        openRow(e.metaKey || e.ctrlKey || e.shiftKey);
+      });
+      tr.addEventListener('auxclick', (e) => {
+        if (e.button !== 1 || e.target.closest('[data-stop-row]')) return;
+        openRow(true);
       });
       tr.addEventListener('keydown', (e) => {
         if (e.target !== tr) return;
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openRow(); }
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openRow(e.metaKey || e.ctrlKey || e.shiftKey); }
       });
     });
 
@@ -905,6 +926,11 @@ export async function renderExplorerView(container, queryParams) {
 
   container.querySelector('#btn-chart')?.addEventListener('click', () => {
     state.showChart = !state.showChart;
+    renderTable();
+  });
+
+  container.querySelector('#btn-newtab')?.addEventListener('click', () => {
+    setOpenInNewTabPref(!getOpenInNewTabPref());
     renderTable();
   });
 
